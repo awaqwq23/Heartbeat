@@ -25,7 +25,7 @@ docker compose version
 
 ```bash
 ssh awaqwq233@57.158.99.134
-# 输入密码: 417618Li.awaqwq233
+# 使用 SSH 密钥连接；不要在仓库中记录服务器密码。
 
 # 创建部署目录
 sudo mkdir -p /srv/heartbeat
