@@ -151,7 +151,12 @@ namespace Heartbeat.Server.Services
                 .ToListAsync();
         }
 
-        public async Task<List<AppUsageResponse>> GetUsageAsync(string ownerId, long? deviceId, DateTimeOffset? start, DateTimeOffset? end)
+        public async Task<List<AppUsageResponse>> GetUsageAsync(
+            string ownerId,
+            long? deviceId,
+            DateTimeOffset? start,
+            DateTimeOffset? end,
+            bool includeTitles = true)
         {
             var query = _db.ActivitySegments
                 .Include(x => x.App)
@@ -178,7 +183,7 @@ namespace Heartbeat.Server.Services
                     Id = x.Id,
                     AppId = x.AppId!.Value,
                     AppName = x.App!.Name,
-                    Title = x.Title,
+                    Title = includeTitles ? x.Title : null,
                     StartTime = x.StartTime,
                     EndTime = x.EndTime,
                     DurationSeconds = (int)(x.EndTime - x.StartTime).TotalSeconds

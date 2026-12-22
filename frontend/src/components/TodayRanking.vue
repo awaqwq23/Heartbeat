@@ -1,21 +1,29 @@
 <script setup lang="ts">
-import { getIconUrl } from '../api/index'
 import { formatDuration } from '../composables/useHeartbeat'
 import { Card } from '@/components/ui/card'
+import AppIcon from './AppIcon.vue'
 
-defineProps<{
+const props = defineProps<{
   username: string
   appSummaries: { appId: number; appName: string; totalSeconds: number }[]
   maxSeconds: number
+  canViewDetails: boolean
 }>()
 
 const emit = defineEmits<{ select: [app: { appId: number; appName: string; totalSeconds: number }] }>()
+
+function selectApp(app: { appId: number; appName: string; totalSeconds: number }) {
+  if (props.canViewDetails) emit('select', app)
+}
 </script>
 
 <template>
   <Card class="mb-6 gap-3 border-border/60 bg-card/80 py-5 backdrop-blur-sm">
     <div class="flex flex-col gap-3 px-5">
-      <h2 class="text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">今日应用时长排行</h2>
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">今日应用时长排行</h2>
+        <span v-if="!canViewDetails" class="text-[10px] text-muted-foreground/70">登录后查看标题明细</span>
+      </div>
 
       <div
         v-if="appSummaries.length"
@@ -24,15 +32,18 @@ const emit = defineEmits<{ select: [app: { appId: number; appName: string; total
         <div
           v-for="(app, i) in appSummaries"
           :key="app.appName"
-          class="flex cursor-pointer flex-col gap-1 rounded-md transition-colors hover:bg-accent/50"
-          @click="emit('select', app)"
+          class="flex flex-col gap-1 rounded-md transition-colors"
+          :class="canViewDetails ? 'cursor-pointer hover:bg-accent/50' : 'cursor-default'"
+          :title="canViewDetails ? `查看 ${app.appName} 的标题明细` : '登录后可查看标题明细'"
+          @click="selectApp(app)"
         >
           <div class="flex items-center gap-2 text-[0.85rem]">
             <span class="w-6 text-center text-xs font-semibold text-muted-foreground">{{ i + 1 }}</span>
-            <img
-              :src="getIconUrl(username, app.appId)"
-              class="h-[18px] w-[18px] rounded object-contain"
-              @error="($event.target as HTMLImageElement).style.display = 'none'"
+            <AppIcon
+              :username="username"
+              :app-id="app.appId"
+              :app-name="app.appName"
+              class="h-[18px] w-[18px]"
             />
             <span class="flex-1 truncate">{{ app.appName }}</span>
             <span class="font-mono text-[0.8rem] text-muted-foreground">{{ formatDuration(app.totalSeconds) }}</span>

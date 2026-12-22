@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { getIconUrl } from '../api/index'
 import { formatDuration } from '../composables/useHeartbeat'
 import { Card } from '@/components/ui/card'
+import AppIcon from './AppIcon.vue'
+import { assignCircularColors } from '../chartPalette'
 
 const props = defineProps<{
   username: string
@@ -12,10 +13,6 @@ const props = defineProps<{
 
 const DONUT_MAX_ITEMS = 10
 const CIRCUMFERENCE = 2 * Math.PI * 70
-const CHART_COLORS = [
-  'var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)',
-  'var(--accent-3)', 'var(--primary-dark)', 'var(--accent-2)', 'var(--destructive)', 'var(--accent-1)',
-]
 
 const hoveredSegment = ref<number | null>(null)
 
@@ -31,6 +28,7 @@ const donutSegments = computed(() => {
   const all = otherSeconds > 0
     ? [...items, { appId: 0, appName: '其他', totalSeconds: otherSeconds }]
     : items
+  const colors = assignCircularColors(all.length)
 
   let offset = 0
   return all.map((app, i) => {
@@ -41,7 +39,7 @@ const donutSegments = computed(() => {
       appName: app.appName,
       totalSeconds: app.totalSeconds,
       percentage: (fraction * 100).toFixed(1),
-      color: CHART_COLORS[i % CHART_COLORS.length],
+      color: colors[i],
       length,
       offset,
     }
@@ -81,10 +79,11 @@ const donutSegments = computed(() => {
           </svg>
           <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
             <template v-if="hoveredSegment !== null">
-              <img
-                :src="getIconUrl(username, donutSegments[hoveredSegment].appId)"
-                class="mb-1 h-6 w-6 object-contain"
-                @error="($event.target as HTMLImageElement).style.display = 'none'"
+              <AppIcon
+                :username="username"
+                :app-id="donutSegments[hoveredSegment].appId"
+                :app-name="donutSegments[hoveredSegment].appName"
+                class="mb-1 h-6 w-6"
               />
               <span class="max-w-[100px] truncate text-center text-[0.8rem] font-semibold text-foreground">
                 {{ donutSegments[hoveredSegment].appName }}
@@ -110,10 +109,11 @@ const donutSegments = computed(() => {
             @mouseleave="hoveredSegment = null"
           >
             <span class="h-2 w-2 shrink-0 rounded-full" :style="{ background: seg.color }"></span>
-            <img
-              :src="getIconUrl(username, seg.appId)"
-              class="h-4 w-4 shrink-0 object-contain"
-              @error="($event.target as HTMLImageElement).style.display = 'none'"
+            <AppIcon
+              :username="username"
+              :app-id="seg.appId"
+              :app-name="seg.appName"
+              class="h-4 w-4"
             />
             <span class="flex-1 truncate">{{ seg.appName }}</span>
             <span class="font-mono text-muted-foreground">{{ formatDuration(seg.totalSeconds) }}</span>

@@ -1,13 +1,27 @@
+using Heartbeat.Server.Authentication;
 using Heartbeat.Server.Data;
 using Heartbeat.Server.Services;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
+var singleUser = builder.Configuration
+    .GetSection(SingleUserOptions.SectionName)
+    .Get<SingleUserOptions>() ?? new SingleUserOptions();
+var localAccess = builder.Configuration
+    .GetSection(LocalAccessOptions.SectionName)
+    .Get<LocalAccessOptions>() ?? new LocalAccessOptions();
 
 builder.Services.AddOpenApi();
 builder.Services.AddControllers();
+builder.Services.AddAuthorization();
+builder.Services.Configure<SingleUserOptions>(
+    builder.Configuration.GetSection(SingleUserOptions.SectionName));
+builder.Services.Configure<LocalAccessOptions>(
+    builder.Configuration.GetSection(LocalAccessOptions.SectionName));
 builder.Services.AddDbContext<AppDbContext>(o =>
     o.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection"))
 );
@@ -22,6 +36,10 @@ builder.Services.AddScoped<RecapService>();
 builder.Services.AddScoped<KnowledgeService>();
 builder.Services.AddScoped<DigestAssembler>();
 builder.Services.AddScoped<QuestionService>();
+builder.Services.AddScoped<MoodReflectionService>();
+builder.Services.Configure<MoodOptions>(builder.Configuration.GetSection(MoodOptions.Section));
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddHostedService<MoodReflectionWorker>();
 builder.Services.Configure<RecapOptions>(builder.Configuration.GetSection(RecapOptions.Section));
 // LLM 传输一处实现（ADR-029 issue 03）：叙事与发问共享 ChatCompletionClient，generator 退成 prompt+解析。
 builder.Services.AddHttpClient<ChatCompletionClient>();
@@ -29,7 +47,8 @@ builder.Services.AddScoped<IRecapGenerator, OpenAiCompatibleRecapGenerator>();
 builder.Services.AddScoped<IAskingGenerator, OpenAiCompatibleAskingGenerator>();
 builder.Services.AddHttpClient("AuthService", client =>
 {
-    client.BaseAddress = new Uri(builder.Configuration["AuthService:Authority"]!);
+    if (Uri.TryCreate(builder.Configuration["AuthService:Authority"], UriKind.Absolute, out var authority))
+        client.BaseAddress = authority;
 });
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
@@ -42,8 +61,53 @@ builder.Services.AddHealthChecks();
 const string OidcScheme = "OidcBearer";
 const string SessionScheme = "SessionBearer";
 
-var authSection = builder.Configuration.GetSection("AuthService");
-builder.Services.AddAuthentication(options =>
+if (localAccess.Enabled)
+{
+    builder.Services.AddAuthentication(options =>
+        {
+            options.DefaultScheme = "LocalSelector";
+            options.DefaultChallengeScheme = "LocalSelector";
+        })
+        .AddPolicyScheme("LocalSelector", "Local browser or desktop Agent", options =>
+        {
+            options.ForwardDefaultSelector = context =>
+                LocalAgentAuthenticationHandler.IsIngestionRequest(context.Request)
+                    ? LocalAgentAuthenticationHandler.SchemeName
+                    : CookieAuthenticationDefaults.AuthenticationScheme;
+        })
+        .AddCookie(CookieAuthenticationDefaults.AuthenticationScheme, options =>
+        {
+            options.Cookie.Name = localAccess.CookieName;
+            options.Cookie.Path = localAccess.CookiePath;
+            options.Cookie.HttpOnly = true;
+            options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+            options.Cookie.SameSite = SameSiteMode.Strict;
+            options.SlidingExpiration = true;
+            options.ExpireTimeSpan = TimeSpan.FromDays(30);
+            options.Events.OnRedirectToLogin = context =>
+            {
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                return Task.CompletedTask;
+            };
+        })
+        .AddScheme<AuthenticationSchemeOptions, LocalAgentAuthenticationHandler>(
+            LocalAgentAuthenticationHandler.SchemeName, _ => { });
+
+}
+else if (singleUser.Enabled)
+{
+    builder.Services.AddAuthentication(options =>
+        {
+            options.DefaultAuthenticateScheme = SingleUserAuthenticationHandler.SchemeName;
+            options.DefaultChallengeScheme = SingleUserAuthenticationHandler.SchemeName;
+        })
+        .AddScheme<AuthenticationSchemeOptions, SingleUserAuthenticationHandler>(
+            SingleUserAuthenticationHandler.SchemeName, _ => { });
+}
+else
+{
+    var authSection = builder.Configuration.GetSection("AuthService");
+    builder.Services.AddAuthentication(options =>
     {
         options.DefaultScheme = "TokenSelector";
         options.DefaultChallengeScheme = "TokenSelector";
@@ -110,6 +174,7 @@ builder.Services.AddAuthentication(options =>
             RoleClaimType = "role",
         };
     });
+}
 
 var app = builder.Build();
 
@@ -128,12 +193,24 @@ using (var scope = app.Services.CreateScope())
     await KnowledgeIdentityBackfill.RunAsync(db);
     // AddCollectorDeclarations 的种子半边（同理走 C#）：system/browser v1 幂等补插（ADR-030 §4）。
     await SeedDeclarations.SeedAsync(db);
+    if (localAccess.Enabled)
+    {
+        var users = scope.ServiceProvider.GetRequiredService<UserService>();
+        await users.ProvisionAsync(localAccess.OwnerId, localAccess.Username);
+        if (localAccess.PublicDashboard)
+            await users.UpdateVisibilityAsync(localAccess.OwnerId, true);
+    }
+    else if (singleUser.Enabled)
+    {
+        var users = scope.ServiceProvider.GetRequiredService<UserService>();
+        await users.ProvisionAsync(singleUser.OwnerId, singleUser.Username);
+    }
 }
 
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
-app.MapHealthChecks("/health");
+app.MapHealthChecks("/health").AllowAnonymous();
 
 app.Run();

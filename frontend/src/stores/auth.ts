@@ -18,10 +18,21 @@ const VERIFIER_KEY = 'oidc_verifier'
 const STATE_KEY = 'oidc_state'
 const RETURN_KEY = 'oidc_return_to'
 
+export const SINGLE_USER_ENABLED =
+  ((import.meta.env.VITE_SINGLE_USER as string | undefined) ?? 'false') === 'true'
+export const SINGLE_USER_USERNAME =
+  (import.meta.env.VITE_SINGLE_USER_USERNAME as string | undefined) ?? 'awaqwq233'
+export const LOCAL_ACCESS_ENABLED =
+  ((import.meta.env.VITE_LOCAL_ACCESS as string | undefined) ?? 'false') === 'true'
+
 const token = ref<string | null>(localStorage.getItem(TOKEN_KEY))
 const refreshToken = ref<string | null>(localStorage.getItem(REFRESH_TOKEN_KEY))
 const userId = ref<string | null>(localStorage.getItem(USER_ID_KEY))
-const username = ref<string | null>(localStorage.getItem(USERNAME_KEY))
+const username = ref<string | null>(
+  SINGLE_USER_ENABLED || LOCAL_ACCESS_ENABLED ? SINGLE_USER_USERNAME : localStorage.getItem(USERNAME_KEY),
+)
+const localAuthenticated = ref(false)
+let localInitialized = false
 
 let refreshPromise: Promise<boolean> | null = null
 
@@ -44,7 +55,8 @@ function clearAuth() {
   token.value = null
   refreshToken.value = null
   userId.value = null
-  username.value = null
+  username.value = SINGLE_USER_ENABLED || LOCAL_ACCESS_ENABLED ? SINGLE_USER_USERNAME : null
+  localAuthenticated.value = false
   localStorage.removeItem(TOKEN_KEY)
   localStorage.removeItem(REFRESH_TOKEN_KEY)
   localStorage.removeItem(USER_ID_KEY)
@@ -52,10 +64,15 @@ function clearAuth() {
 }
 
 function redirectUri(): string {
-  return `${window.location.origin}/callback`
+  return `${window.location.origin}${import.meta.env.BASE_URL}callback`
 }
 
 async function redirectToLogin() {
+  if (SINGLE_USER_ENABLED) return
+  if (LOCAL_ACCESS_ENABLED) {
+    window.location.href = `${import.meta.env.BASE_URL}login`
+    return
+  }
   const { verifier, challenge } = await createPkcePair()
   const state = base64UrlEncode(crypto.getRandomValues(new Uint8Array(16)))
   sessionStorage.setItem(VERIFIER_KEY, verifier)
@@ -115,6 +132,7 @@ async function handleCallback(): Promise<string | null> {
 }
 
 async function tryRefresh(): Promise<boolean> {
+  if (LOCAL_ACCESS_ENABLED) return false
   if (!refreshToken.value) return false
 
   if (refreshPromise) return refreshPromise
@@ -145,21 +163,69 @@ async function tryRefresh(): Promise<boolean> {
   return refreshPromise
 }
 
-function logout() {
+async function initializeLocalAccess(): Promise<boolean> {
+  if (!LOCAL_ACCESS_ENABLED) return true
+  if (localInitialized) return localAuthenticated.value
+  try {
+    const res = await fetch(`${import.meta.env.BASE_URL.replace(/\/$/, '')}/api/v1/auth/status`, {
+      credentials: 'same-origin',
+    })
+    if (!res.ok) return false
+    const data = await res.json() as { authenticated: boolean; username?: string }
+    localAuthenticated.value = data.authenticated
+    username.value = data.username ?? SINGLE_USER_USERNAME
+    return localAuthenticated.value
+  } catch {
+    return false
+  } finally {
+    localInitialized = true
+  }
+}
+
+async function loginLocal(password: string): Promise<string | null> {
+  const res = await fetch(`${import.meta.env.BASE_URL.replace(/\/$/, '')}/api/v1/auth/login`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password }),
+  })
+  if (!res.ok) return res.status === 401 ? '访问密码不正确' : '登录失败，请稍后重试'
+  const data = await res.json() as { username: string }
+  localAuthenticated.value = true
+  localInitialized = true
+  username.value = data.username
+  return null
+}
+
+async function logout() {
+  if (SINGLE_USER_ENABLED) return
+  if (LOCAL_ACCESS_ENABLED) {
+    await fetch(`${import.meta.env.BASE_URL.replace(/\/$/, '')}/api/v1/auth/logout`, {
+      method: 'POST',
+      credentials: 'same-origin',
+    }).catch(() => undefined)
+    clearAuth()
+    window.location.href = import.meta.env.BASE_URL
+    return
+  }
   // 上游无 end-session 端点（grant 有意比 session 长寿，AuthService ADR-020），本地清除即登出
   clearAuth()
-  window.location.href = '/'
+  window.location.href = import.meta.env.BASE_URL
 }
 
 export const authStore = {
   token: readonly(token),
   userId: readonly(userId),
   username: readonly(username),
-  get isAuthenticated() { return token.value !== null },
+  get isAuthenticated() { return SINGLE_USER_ENABLED || localAuthenticated.value || token.value !== null },
+  get isSingleUser() { return SINGLE_USER_ENABLED },
+  get isLocalAccess() { return LOCAL_ACCESS_ENABLED },
   setAuth,
   clearAuth,
   redirectToLogin,
   handleCallback,
   tryRefresh,
+  initializeLocalAccess,
+  loginLocal,
   logout,
 }

@@ -4,7 +4,7 @@ import { authStore } from '../stores/auth'
 // 用户看板挂在 /u/ 前缀下（ADR-025）：顶层系统路由（/、/settings、/callback、
 // 未来的 /pricing 等）与用户名空间永不冲突，无需维护保留字名单。
 const router = createRouter({
-  history: createWebHistory('/'),
+  history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     {
       path: '/',
@@ -20,6 +20,10 @@ const router = createRouter({
       component: () => import('../views/LoginCallback.vue'),
     },
     {
+      path: '/login',
+      component: () => import('../components/LocalLoginForm.vue'),
+    },
+    {
       path: '/settings',
       component: () => import('../views/SettingsView.vue'),
       meta: { requiresAuth: true },
@@ -31,7 +35,8 @@ const router = createRouter({
   ],
 })
 
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
+  if (authStore.isLocalAccess) await authStore.initializeLocalAccess()
   if (to.meta.requiresAuth && !authStore.isAuthenticated) {
     authStore.redirectToLogin()
     return false

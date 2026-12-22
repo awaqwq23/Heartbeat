@@ -18,6 +18,7 @@ desktop/
 
 # Git / IDE
 .git/
+.scratch/
 .vscode/
 .idea/
 *.user

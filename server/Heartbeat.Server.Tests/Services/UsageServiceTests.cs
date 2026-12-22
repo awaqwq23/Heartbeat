@@ -389,4 +389,24 @@ public class UsageServiceTests(PostgresContainerFixture fixture) : PostgresTestB
         var usage = Assert.Single(await svc.GetUsageAsync("user-1", null, null, null));
         Assert.Equal((int)(end - start).TotalSeconds, usage.DurationSeconds);
     }
+
+    [Fact]
+    public async Task GetUsage_CanRedactWindowTitles_ForAnonymousDashboard()
+    {
+        using var db = CreateDbContext();
+        var svc = new UsageService(db);
+
+        await svc.SaveSegmentsAsync(_deviceId,
+        [
+            SystemItem("VSCode", Now.AddMinutes(-5), Now.AddMinutes(-2), "private project title")
+        ]);
+
+        var ownerUsage = Assert.Single(await svc.GetUsageAsync(
+            "user-1", null, null, null, includeTitles: true));
+        var anonymousUsage = Assert.Single(await svc.GetUsageAsync(
+            "user-1", null, null, null, includeTitles: false));
+
+        Assert.Equal("private project title", ownerUsage.Title);
+        Assert.Null(anonymousUsage.Title);
+    }
 }

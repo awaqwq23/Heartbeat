@@ -1,5 +1,6 @@
 using Heartbeat.Agent.Http;
 using Heartbeat.Agent.Services;
+using Heartbeat.Core;
 using Heartbeat.Core.DTOs.Devices;
 using Microsoft.Extensions.Hosting;
 using Serilog;
@@ -15,7 +16,8 @@ namespace Heartbeat.Agent.Workers
     /// </summary>
     public class StatusUploadWorker(
         ICollectionStatus status,
-        HeartbeatApiClient apiClient) : BackgroundService
+        HeartbeatApiClient apiClient,
+        IIconUploadService iconService) : BackgroundService
     {
         /// <summary>keepalive 节律：代码常量而非配置（ADR-021——没有任何用户决策需要调它）。</summary>
         private static readonly TimeSpan KeepaliveInterval = TimeSpan.FromSeconds(30);
@@ -65,7 +67,12 @@ namespace Heartbeat.Agent.Workers
 
             var result = await apiClient.SendHeartbeatAsync(dto);
             if (result.Success)
+            {
                 Log.Debug("状态上传成功: {App}", currentApp ?? "(无)");
+                if (!string.IsNullOrWhiteSpace(currentApp)
+                    && currentApp != SyntheticApps.Away)
+                    await iconService.EnsureIconUploadedAsync(currentApp);
+            }
         }
     }
 }
