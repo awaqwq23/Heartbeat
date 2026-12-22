@@ -1,11 +1,13 @@
 using Heartbeat.Core.DTOs.Input;
 using Heartbeat.Server.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Heartbeat.Server.Controllers
 {
     [ApiController]
     [Route("api/v1/input-events")]
+    [Authorize]
     public class InputEventController(
         InputEventService inputEventService,
         DeviceService deviceService,

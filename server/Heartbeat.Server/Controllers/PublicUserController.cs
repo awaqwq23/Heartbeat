@@ -104,7 +104,9 @@ namespace Heartbeat.Server.Controllers
             var user = await ResolveVisibleAsync(username);
             if (user == null) return NotFound();
 
-            return await usageService.GetUsageAsync(user.Id, deviceId, start, end);
+            var isOwner = currentUser.GetUserIdOrNull() == user.Id;
+            return await usageService.GetUsageAsync(
+                user.Id, deviceId, start, end, includeTitles: isOwner);
         }
 
         [HttpGet("segments")]
@@ -119,6 +121,7 @@ namespace Heartbeat.Server.Controllers
         {
             var user = await ResolveVisibleAsync(username);
             if (user == null) return NotFound();
+            if (currentUser.GetUserIdOrNull() != user.Id) return Unauthorized();
 
             return await usageService.GetSegmentsAsync(user.Id, deviceId, source, appId, start, end);
         }

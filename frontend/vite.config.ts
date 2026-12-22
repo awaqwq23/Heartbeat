@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 import path from 'node:path'
 
 export default defineConfig({
+  base: '/heartbeat/',
   plugins: [vue(), tailwindcss()],
   resolve: {
     alias: { '@': path.resolve(__dirname, './src') },
@@ -11,7 +12,7 @@ export default defineConfig({
   server: {
     port: 3000,
     proxy: {
-      '/api': 'https://heartbeat.awaqwq233.com'
+      '/heartbeat/api': 'https://awaqwq233.com'
     }
   }
 })

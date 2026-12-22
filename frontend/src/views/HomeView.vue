@@ -2,19 +2,24 @@
 import { onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { authStore } from '../stores/auth'
+import Dashboard from '../components/Dashboard.vue'
 
 const router = useRouter()
 
 // 已登录直接去自己的看板；landing 只给未登录访客看。
 onMounted(() => {
-  if (authStore.isAuthenticated && authStore.username.value) {
+  if (!authStore.isSingleUser && !authStore.isLocalAccess && authStore.isAuthenticated && authStore.username.value) {
     router.replace(`/u/${authStore.username.value}`)
   }
 })
 </script>
 
 <template>
-  <div v-if="!authStore.isAuthenticated" class="relative z-10 flex min-h-screen flex-col items-center justify-center px-6 py-16 text-center">
+  <Dashboard
+    v-if="(authStore.isSingleUser || authStore.isLocalAccess) && authStore.username.value"
+    :username="authStore.username.value"
+  />
+  <div v-else-if="!authStore.isAuthenticated" class="relative z-10 flex min-h-screen flex-col items-center justify-center px-6 py-16 text-center">
     <div class="flex max-w-2xl flex-col items-center gap-6">
       <h1 class="flex items-center gap-3 font-display text-[clamp(2rem,6vw,3.5rem)] font-bold tracking-tight">
         <span class="status-dot alive"></span>
@@ -32,7 +37,7 @@ onMounted(() => {
           @click="authStore.redirectToLogin()"
         >登录并开始使用</button>
         <RouterLink
-          to="/u/shenxianovo"
+          to="/u/awaqwq233"
           class="glass-control px-6 py-2.5 text-[0.95rem] text-muted-foreground no-underline transition-colors hover:text-foreground"
         >查看示例 Dashboard</RouterLink>
       </div>

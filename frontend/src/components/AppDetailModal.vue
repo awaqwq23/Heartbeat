@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, watch, onMounted, onUnmounted } from 'vue'
-import { getIconUrl, fetchPublicSegments } from '../api/index'
+import { fetchPublicSegments } from '../api/index'
 import type { AppUsageResponse, SegmentResponse } from '../api/index'
 import { useAsyncData } from '../composables/useAsyncData'
 import { formatDuration } from '../composables/useHeartbeat'
@@ -11,6 +11,7 @@ import { envelope, buildTracks, type Track } from '../timeline/replayModel'
 import type { Interval } from '../timeline/timelineModel'
 import { niceTicks } from '../timeline/timeScale'
 import { X } from 'lucide-vue-next'
+import AppIcon from './AppIcon.vue'
 
 const props = defineProps<{
   username: string
@@ -102,10 +103,11 @@ onUnmounted(() => {
       <div class="flex max-h-full w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl">
         <!-- Header -->
         <div class="flex items-center gap-3 border-b border-border px-5 py-4">
-          <img
-            :src="getIconUrl(username, app.appId)"
-            class="h-7 w-7 rounded object-contain"
-            @error="($event.target as HTMLImageElement).style.display = 'none'"
+          <AppIcon
+            :username="username"
+            :app-id="app.appId"
+            :app-name="app.appName"
+            class="h-7 w-7"
           />
           <span class="truncate text-base font-semibold">{{ app.appName }}</span>
           <span class="font-mono text-sm text-muted-foreground">{{ formatDuration(app.totalSeconds) }}</span>

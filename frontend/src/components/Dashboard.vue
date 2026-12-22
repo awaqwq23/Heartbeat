@@ -19,6 +19,8 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import DatePicker from './DatePicker.vue'
+import { useDailyCheckIn } from '../composables/useDailyCheckIn'
+import MoodReflectionCard from './MoodReflectionCard.vue'
 
 const props = defineProps<{ username: string }>()
 
@@ -31,6 +33,7 @@ const {
   error,
   refresh,
   selectedDevice,
+  selectedDeviceName,
   selectedDate,
   usageData,
   appNameMap,
@@ -51,6 +54,8 @@ const {
   keyFrequency,
   timezoneLabel,
 } = useHeartbeat(props.username)
+
+const checkIn = useDailyCheckIn(props.username)
 
 // 取数失败的人话:区分断网 / 服务端错误 / 解析异常(见 api ApiError)。
 const errorMessage = computed(() => {
@@ -75,9 +80,24 @@ const selectedApp = ref<{ appId: number; appName: string; totalSeconds: number }
   <!-- pb-[50vh]：底部留出半屏可滚动空间，滚到底时露出左下角固定的看板娘背景 -->
   <div class="relative z-10 mx-auto w-[min(100%,1400px)] px-[clamp(0.75rem,3vw,2.5rem)] py-[clamp(1rem,3vw,2.5rem)] pb-[50vh]">
     <header class="mb-[clamp(1.25rem,3vw,2rem)] flex flex-wrap items-center justify-between gap-x-4 gap-y-3 pr-12 max-[640px]:flex-col max-[640px]:items-stretch max-[640px]:pr-0">
-      <div class="flex select-none items-center gap-3 whitespace-nowrap font-display text-[clamp(1.15rem,2.5vw,1.5rem)] font-bold tracking-tight max-[640px]:pr-12">
+      <div class="relative flex select-none flex-wrap items-center gap-3 whitespace-nowrap font-display text-[clamp(1.15rem,2.5vw,1.5rem)] font-bold tracking-tight max-[640px]:pr-12">
         <span class="status-dot" :class="{ alive: isAlive }"></span>
         <span>{{ username }}</span>
+        <button
+          class="glass-control relative cursor-pointer overflow-visible px-3 py-1.5 font-sans text-xs font-medium transition-colors"
+          :class="checkIn.checkedToday.value ? 'text-emerald-400' : 'text-primary'"
+          @click="checkIn.checkIn()"
+        >
+          {{ checkIn.checkedToday.value ? '已签到' : '签到' }}
+          <span v-if="checkIn.celebrating.value" class="check-in-burst" aria-hidden="true">✦</span>
+        </button>
+        <span class="font-mono text-xs font-normal text-muted-foreground">
+          {{ checkIn.state.value.points }} 积分
+        </span>
+        <span
+          v-if="checkIn.message.value"
+          class="w-full pl-7 font-sans text-[11px] font-normal text-emerald-400"
+        >{{ checkIn.message.value }}</span>
       </div>
 
       <div class="flex flex-wrap items-center gap-2 max-[640px]:w-full">
@@ -92,7 +112,7 @@ const selectedApp = ref<{ appId: number; appName: string; totalSeconds: number }
           </SelectContent>
         </Select>
 
-        <DatePicker v-model="selectedDate" class="max-[640px]:flex-1" />
+        <DatePicker v-model="selectedDate" :marked-dates="checkIn.checkedDates.value" class="max-[640px]:flex-1" />
 
         <span
           class="glass-control cursor-help whitespace-nowrap px-3 py-1.5 font-mono text-[0.7rem] text-muted-foreground"
@@ -117,12 +137,12 @@ const selectedApp = ref<{ appId: number; appName: string; totalSeconds: number }
           class="glass-control px-3 py-1.5 text-[0.8rem] text-muted-foreground no-underline hover:text-foreground"
         >设置</RouterLink>
         <button
-          v-if="authStore.isAuthenticated"
+          v-if="authStore.isAuthenticated && !authStore.isSingleUser"
           class="glass-control px-3 py-1.5 text-[0.8rem] text-muted-foreground hover:text-foreground"
           @click="authStore.logout()"
         >登出</button>
         <button
-          v-else
+          v-else-if="!authStore.isSingleUser"
           class="glass-control px-3 py-1.5 text-[0.8rem] font-medium text-primary"
           @click="authStore.redirectToLogin()"
         >登录</button>
@@ -170,6 +190,15 @@ const selectedApp = ref<{ appId: number; appName: string; totalSeconds: number }
             :canRegenerate="isOwnProfile"
           />
 
+          <MoodReflectionCard
+            v-if="isOwnProfile"
+            :username="username"
+            :device-id="selectedDevice"
+            :device-name="selectedDeviceName"
+            :selected-date="selectedDate"
+            :is-today="isToday"
+          />
+
           <!-- Strand 提问面板（ADR-028）：owner-only，写知识 + 烧 LLM，无 public 版。 -->
           <StrandQuestions
             v-if="isOwnProfile"
@@ -193,6 +222,7 @@ const selectedApp = ref<{ appId: number; appName: string; totalSeconds: number }
             :username="username"
             :appSummaries="appSummaries"
             :maxSeconds="maxSeconds"
+            :can-view-details="isOwnProfile"
             @select="selectedApp = $event"
           />
 
@@ -235,5 +265,19 @@ const selectedApp = ref<{ appId: number; appName: string; totalSeconds: number }
   50%  { transform: scaleX(1); transform-origin: left; }
   51%  { transform-origin: right; }
   100% { transform: scaleX(0); transform-origin: right; }
+}
+
+.check-in-burst {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  color: rgb(52 211 153);
+  pointer-events: none;
+  animation: check-in-burst 1.1s ease-out forwards;
+}
+
+@keyframes check-in-burst {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(.5) rotate(0deg); text-shadow: 0 0 0 transparent; }
+  55% { opacity: 1; transform: translate(-50%, -120%) scale(2.4) rotate(120deg); text-shadow: -28px 4px 0 #34d399, 28px 2px 0 #60a5fa, 0 24px 0 #a78bfa; }
+  100% { opacity: 0; transform: translate(-50%, -180%) scale(3) rotate(220deg); text-shadow: -45px 10px 0 transparent, 45px 6px 0 transparent, 0 38px 0 transparent; }
 }
 </style>

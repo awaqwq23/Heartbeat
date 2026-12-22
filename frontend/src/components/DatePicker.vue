@@ -6,7 +6,7 @@ import { Calendar } from '@/components/ui/calendar'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
 
-const props = defineProps<{ modelValue: string; class?: HTMLAttributes['class'] }>()
+const props = defineProps<{ modelValue: string; class?: HTMLAttributes['class']; markedDates?: string[] }>()
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 
 /** "yyyy-MM-dd" <-> DateValue 双向桥接 */
@@ -33,7 +33,7 @@ const dateValue = computed<DateValue | undefined>({
       <span class="font-mono">{{ modelValue }}</span>
     </PopoverTrigger>
     <PopoverContent class="w-auto p-0" align="end">
-      <Calendar v-model="dateValue" :weekday-format="'short'" locale="zh-CN" />
+      <Calendar v-model="dateValue" :weekday-format="'short'" locale="zh-CN" :marked-dates="markedDates" />
     </PopoverContent>
   </Popover>
 </template>

@@ -11,13 +11,18 @@ import { cn } from "@/lib/utils"
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { CalendarCell, CalendarCellTrigger, CalendarGrid, CalendarGridBody, CalendarGridHead, CalendarGridRow, CalendarHeadCell, CalendarHeader, CalendarHeading, CalendarNextButton, CalendarPrevButton } from "."
 
-const props = withDefaults(defineProps<CalendarRootProps & { class?: HTMLAttributes["class"], layout?: LayoutTypes, yearRange?: DateValue[] }>(), {
+const props = withDefaults(defineProps<CalendarRootProps & { class?: HTMLAttributes["class"], layout?: LayoutTypes, yearRange?: DateValue[], markedDates?: string[] }>(), {
   modelValue: undefined,
   layout: undefined,
 })
 const emits = defineEmits<CalendarRootEmits>()
 
-const delegatedProps = reactiveOmit(props, "class", "layout", "placeholder")
+const delegatedProps = reactiveOmit(props, "class", "layout", "placeholder", "markedDates")
+
+const markedDateSet = computed(() => new Set(props.markedDates ?? []))
+function dateKey(value: DateValue) {
+  return `${value.year}-${String(value.month).padStart(2, '0')}-${String(value.day).padStart(2, '0')}`
+}
 
 const placeholder = useVModel(props, "placeholder", emits, {
   passive: true,
@@ -152,7 +157,15 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
               <CalendarCellTrigger
                 :day="weekDate"
                 :month="month.value"
-              />
+                class="relative"
+              >
+                <span>{{ weekDate.day }}</span>
+                <span
+                  v-if="markedDateSet.has(dateKey(weekDate))"
+                  class="absolute -right-0.5 -top-0.5 text-[10px] font-black leading-none text-emerald-400"
+                  aria-label="已签到"
+                >✓</span>
+              </CalendarCellTrigger>
             </CalendarCell>
           </CalendarGridRow>
         </CalendarGridBody>

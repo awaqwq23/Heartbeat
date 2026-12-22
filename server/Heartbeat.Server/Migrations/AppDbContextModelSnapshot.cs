@@ -242,6 +242,66 @@ namespace Heartbeat.Server.Migrations
                     b.ToTable("InputEvents");
                 });
 
+            modelBuilder.Entity("Heartbeat.Server.Entities.MoodReflection", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("CandidateThoughtsJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("CandidateWordsJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<long>("DeviceId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("GeneratedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("OwnerId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateOnly>("ReflectionDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset?>("SelectedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("SelectedThought")
+                        .HasColumnType("text");
+
+                    b.Property<string>("SelectedWord")
+                        .HasColumnType("text");
+
+                    b.Property<short>("SlotHour")
+                        .HasColumnType("smallint");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeviceId");
+
+                    b.HasIndex("OwnerId", "DeviceId", "ReflectionDate", "SlotHour")
+                        .IsUnique();
+
+                    b.ToTable("MoodReflections");
+                });
+
             modelBuilder.Entity("Heartbeat.Server.Entities.MutedMatcher", b =>
                 {
                     b.Property<long>("Id")
@@ -426,6 +486,17 @@ namespace Heartbeat.Server.Migrations
                 });
 
             modelBuilder.Entity("Heartbeat.Server.Entities.InputEvent", b =>
+                {
+                    b.HasOne("Heartbeat.Server.Entities.Device", "Device")
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Device");
+                });
+
+            modelBuilder.Entity("Heartbeat.Server.Entities.MoodReflection", b =>
                 {
                     b.HasOne("Heartbeat.Server.Entities.Device", "Device")
                         .WithMany()

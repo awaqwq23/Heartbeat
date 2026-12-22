@@ -41,7 +41,7 @@ async function toggleVisibility() {
   <div class="settings">
     <header class="settings-header">
       <h1>设置</h1>
-      <button class="btn" @click="authStore.logout()">登出</button>
+      <button v-if="!authStore.isSingleUser" class="btn" @click="authStore.logout()">登出</button>
     </header>
 
     <p v-if="loading" class="placeholder">加载中…</p>

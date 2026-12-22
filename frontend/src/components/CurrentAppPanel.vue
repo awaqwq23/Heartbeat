@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { getIconUrl } from '../api/index'
 import { getAppLabel, isAwayName } from '../appLabels'
 import { Card } from '@/components/ui/card'
+import AppIcon from './AppIcon.vue'
 
 defineProps<{
   username: string
@@ -26,11 +26,12 @@ defineProps<{
       <!-- 在线 + 有前台应用 -->
       <div v-else-if="isAlive && currentApp" class="flex items-center gap-3 py-1">
         <span class="status-dot alive"></span>
-        <img
+        <AppIcon
           v-if="currentAppId"
-          :src="getIconUrl(username, currentAppId)"
-          class="h-7 w-7 shrink-0 object-contain"
-          @error="($event.target as HTMLImageElement).style.display = 'none'"
+          :username="username"
+          :app-id="currentAppId"
+          :app-name="currentApp"
+          class="h-7 w-7"
         />
         <div class="flex flex-col gap-0.5">
           <span class="text-[1.1rem] font-semibold">{{ currentApp }}</span>

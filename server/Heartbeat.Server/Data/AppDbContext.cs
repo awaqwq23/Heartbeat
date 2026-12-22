@@ -17,6 +17,7 @@ namespace Heartbeat.Server.Data
         public DbSet<MutedMatcher> MutedMatchers => Set<MutedMatcher>();
         public DbSet<DailyQuestionSet> DailyQuestionSets => Set<DailyQuestionSet>();
         public DbSet<CollectorDeclaration> CollectorDeclarations => Set<CollectorDeclaration>();
+        public DbSet<MoodReflection> MoodReflections => Set<MoodReflection>();
 
         public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
@@ -174,6 +175,16 @@ namespace Heartbeat.Server.Data
                 // 生效规则的读取键：每 Source 取 max(Version)；同 (Source, Version) 幂等覆盖（ADR-030 §4）。
                 entity.HasIndex(e => new { e.Source, e.Version })
                     .IsUnique();
+            });
+
+            modelBuilder.Entity<MoodReflection>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.CandidateWordsJson).HasColumnType("jsonb");
+                entity.Property(e => e.CandidateThoughtsJson).HasColumnType("jsonb");
+                entity.Property(e => e.Model).HasMaxLength(128);
+                entity.HasOne(e => e.Device).WithMany().HasForeignKey(e => e.DeviceId);
+                entity.HasIndex(e => new { e.OwnerId, e.DeviceId, e.ReflectionDate, e.SlotHour }).IsUnique();
             });
         }
     }

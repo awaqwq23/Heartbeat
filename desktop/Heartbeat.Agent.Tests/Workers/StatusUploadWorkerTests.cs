@@ -43,12 +43,27 @@ public class StatusUploadWorkerTests
         }
     }
 
-    private static (StatusUploadWorker worker, FakeStatus status, CapturingHandler handler) Build()
+    private sealed class FakeIconUploader : IIconUploadService
+    {
+        public List<string> Apps { get; } = [];
+        public Task EnsureIconUploadedAsync(string appName)
+        {
+            Apps.Add(appName);
+            return Task.CompletedTask;
+        }
+    }
+
+    private static (
+        StatusUploadWorker worker,
+        FakeStatus status,
+        CapturingHandler handler,
+        FakeIconUploader icons) Build()
     {
         var handler = new CapturingHandler();
         var api = new HeartbeatApiClient(new HttpClient(handler));
         var status = new FakeStatus();
-        return (new StatusUploadWorker(status, api), status, handler);
+        var icons = new FakeIconUploader();
+        return (new StatusUploadWorker(status, api, icons), status, handler, icons);
     }
 
     private static string? CurrentAppOf(string body)
@@ -68,7 +83,7 @@ public class StatusUploadWorkerTests
     [Fact]
     public async Task Start_SendsInitialHeartbeat_WithCurrentApp()
     {
-        var (worker, status, handler) = Build();
+        var (worker, status, handler, icons) = Build();
         status.Set("vscode");
 
         await worker.StartAsync(CancellationToken.None);
@@ -76,13 +91,14 @@ public class StatusUploadWorkerTests
         await worker.StopAsync(CancellationToken.None);
 
         Assert.Equal("vscode", CurrentAppOf(handler.Body(0)));
+        Assert.Contains("vscode", icons.Apps);
     }
 
     [Fact]
     public async Task Change_TriggersImmediateHeartbeat_AwayAsIs()
     {
         // 变了就推（ADR-021）：keepalive 常量 30s，5s 内到达的第二个心跳只能来自变更信号
-        var (worker, status, handler) = Build();
+        var (worker, status, handler, icons) = Build();
         status.Set("vscode");
 
         await worker.StartAsync(CancellationToken.None);
@@ -93,5 +109,6 @@ public class StatusUploadWorkerTests
         await worker.StopAsync(CancellationToken.None);
 
         Assert.Equal("__away__", CurrentAppOf(handler.Body(1)));
+        Assert.DoesNotContain("__away__", icons.Apps);
     }
 }

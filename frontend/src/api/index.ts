@@ -16,8 +16,8 @@ export function toApiError(e: unknown): ApiError {
 }
 
 // ===== Base URL =====
-const BASE_URL = ''
-const API_BASE = '/api/v1'
+const BASE_URL = import.meta.env.BASE_URL.replace(/\/$/, '')
+const API_BASE = `${BASE_URL}/api/v1`
 
 // ===== Auth-aware fetch wrapper =====
 const authHttp = {
@@ -29,6 +29,7 @@ const authHttp = {
       init = { ...init, headers }
     }
 
+    init = { ...init, credentials: 'same-origin' }
     let response = await fetch(url, init)
 
     if (response.status === 401) {
@@ -219,6 +220,53 @@ export async function fetchMe(): Promise<MeSettings> {
 export async function updateMySettings(isPublic: boolean): Promise<MeSettings> {
   const res = await client.updateMySettings(UpdateMySettingsRequest.fromJS({ isPublic }))
   return { username: res.username ?? '', isPublic: res.isPublic ?? false }
+}
+
+// ===== AI 心情与感想 =====
+export interface MoodReflectionItem {
+  id: number
+  date: string
+  slotHour: number
+  summary: string
+  candidateWords: string[]
+  candidateThoughts: string[]
+  generatedAt: string
+  selectedWord?: string | null
+  selectedThought?: string | null
+}
+
+export interface DailyMoodReflectionResponse {
+  date: string
+  items: MoodReflectionItem[]
+}
+
+export async function fetchDailyMoodReflection(
+  deviceId: number,
+  date: string,
+  includeUnselected: boolean,
+): Promise<DailyMoodReflectionResponse> {
+  const query = new URLSearchParams({
+    deviceId: String(deviceId),
+    date,
+    includeUnselected: String(includeUnselected),
+  })
+  const res = await authHttp.fetch(`${API_BASE}/reflections/daily?${query}`)
+  if (!res.ok) throw new ApiException('Mood reflection request failed.', res.status, await res.text(), {}, null)
+  return await res.json()
+}
+
+export async function saveMoodReflection(
+  id: number,
+  word?: string,
+  thought?: string,
+): Promise<MoodReflectionItem> {
+  const res = await authHttp.fetch(`${API_BASE}/reflections/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ word: word || null, thought: thought || null }),
+  })
+  if (!res.ok) throw new ApiException('Mood reflection save failed.', res.status, await res.text(), {}, null)
+  return await res.json()
 }
 
 // ===== Public API Functions (no auth required, by username) =====

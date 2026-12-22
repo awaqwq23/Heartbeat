@@ -637,3 +637,18 @@ FodyWeavers.xsd
 .idea/
 
 *.lscache
+
+# 本地 SDK、打包工具、发布产物和运行数据备份；保留 .scratch 中的任务文档。
+/.scratch/dotnet-sdk-*
+/.scratch/dotnet-install.ps1
+/.scratch/tools/
+/.scratch/nuget-feed/
+/.scratch/*-publish/
+/.scratch/desktop-release-*/
+/.scratch/release-[0-9]*/
+/.scratch/heartbeat-release-*.tar.gz
+/.scratch/local-agent-backup-*/
+/.scratch/latest-local-agent-backup.txt
+
+# 可重新生成的代码关系分析结果。
+/graphify-out/
