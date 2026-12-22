@@ -16,7 +16,7 @@ onMounted(() => {
 
 <template>
   <Dashboard
-    v-if="(authStore.isSingleUser || authStore.isLocalAccess) && authStore.username.value"
+    v-if="(authStore.isSingleUser || authStore.isLocalAccess) && authStore.isAuthenticated && authStore.username.value"
     :username="authStore.username.value"
   />
   <div v-else-if="!authStore.isAuthenticated" class="relative z-10 flex min-h-screen flex-col items-center justify-center px-6 py-16 text-center">
@@ -28,7 +28,10 @@ onMounted(() => {
       <p class="max-w-xl text-balance text-[clamp(1rem,2.5vw,1.15rem)] leading-relaxed text-muted-foreground">
         记录你在电脑前的每一次心跳——应用时长、活动回放、键盘热力图，以及属于每一天的 Recap。
       </p>
-      <p class="max-w-lg text-balance text-sm leading-relaxed text-muted-foreground/80">
+      <p v-if="authStore.isLocalAccess" class="max-w-lg text-balance text-sm leading-relaxed text-muted-foreground/80">
+        站主登录后可以查看个人活动和签到记录。
+      </p>
+      <p v-else class="max-w-lg text-balance text-sm leading-relaxed text-muted-foreground/80">
         登录后，下载 Windows 客户端并使用 Auth 平台的 API Key 连接设备，数据就会出现在你的个人 Dashboard。
       </p>
       <div class="flex flex-wrap items-center justify-center gap-3">
@@ -37,6 +40,7 @@ onMounted(() => {
           @click="authStore.redirectToLogin()"
         >登录并开始使用</button>
         <RouterLink
+          v-if="!authStore.isLocalAccess"
           to="/u/awaqwq233"
           class="glass-control px-6 py-2.5 text-[0.95rem] text-muted-foreground no-underline transition-colors hover:text-foreground"
         >查看示例 Dashboard</RouterLink>
