@@ -29,7 +29,7 @@ const token = ref<string | null>(localStorage.getItem(TOKEN_KEY))
 const refreshToken = ref<string | null>(localStorage.getItem(REFRESH_TOKEN_KEY))
 const userId = ref<string | null>(localStorage.getItem(USER_ID_KEY))
 const username = ref<string | null>(
-  SINGLE_USER_ENABLED || LOCAL_ACCESS_ENABLED ? SINGLE_USER_USERNAME : localStorage.getItem(USERNAME_KEY),
+  SINGLE_USER_ENABLED ? SINGLE_USER_USERNAME : LOCAL_ACCESS_ENABLED ? null : localStorage.getItem(USERNAME_KEY),
 )
 const localAuthenticated = ref(false)
 let localInitialized = false
@@ -55,7 +55,7 @@ function clearAuth() {
   token.value = null
   refreshToken.value = null
   userId.value = null
-  username.value = SINGLE_USER_ENABLED || LOCAL_ACCESS_ENABLED ? SINGLE_USER_USERNAME : null
+  username.value = SINGLE_USER_ENABLED ? SINGLE_USER_USERNAME : null
   localAuthenticated.value = false
   localStorage.removeItem(TOKEN_KEY)
   localStorage.removeItem(REFRESH_TOKEN_KEY)
@@ -173,7 +173,7 @@ async function initializeLocalAccess(): Promise<boolean> {
     if (!res.ok) return false
     const data = await res.json() as { authenticated: boolean; username?: string }
     localAuthenticated.value = data.authenticated
-    username.value = data.username ?? SINGLE_USER_USERNAME
+    username.value = data.authenticated ? data.username ?? SINGLE_USER_USERNAME : null
     return localAuthenticated.value
   } catch {
     return false
@@ -217,7 +217,10 @@ export const authStore = {
   token: readonly(token),
   userId: readonly(userId),
   username: readonly(username),
-  get isAuthenticated() { return SINGLE_USER_ENABLED || localAuthenticated.value || token.value !== null },
+  get isAuthenticated() {
+    if (SINGLE_USER_ENABLED) return true
+    return LOCAL_ACCESS_ENABLED ? localAuthenticated.value : token.value !== null
+  },
   get isSingleUser() { return SINGLE_USER_ENABLED },
   get isLocalAccess() { return LOCAL_ACCESS_ENABLED },
   setAuth,
